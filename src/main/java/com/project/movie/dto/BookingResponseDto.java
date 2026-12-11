@@ -7,5 +7,6 @@ public record BookingResponseDto(
         LocalDate bookingDate,
         int numberOfTickets,
         double totalPrice,
-        Integer showtimeId) {
+        Integer showtimeId,
+        Integer userId) {
 }

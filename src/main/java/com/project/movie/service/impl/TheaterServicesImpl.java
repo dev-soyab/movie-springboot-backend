@@ -68,7 +68,6 @@ public class TheaterServicesImpl implements TheaterServices {
 		});
 		
 		ArrayList<Integer> movieIds = new ArrayList<>(movieSet);
-		System.out.println(movieIds);
 		return movieIds;
 //		System.out.println(movieRepository.findById(1).get());
 //		List<Movie> movies = new ArrayList();

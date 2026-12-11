@@ -8,19 +8,24 @@ REST API for managing movies, theaters, showtimes, users, and bookings. The appl
 - PostgreSQL
 - The Maven Wrapper included in this repository
 
-## Configure PostgreSQL
+## Configure the application
 
-Create a PostgreSQL database named `moviedb`. The default connection URL is `jdbc:postgresql://localhost:5432/moviedb`, and the default username is `postgres`.
+Create a PostgreSQL database named `moviedb`. Copy the variable names from `.env.example` into your local shell or deployment environment and provide your own values. Spring Boot does not load `.env` files automatically.
 
-Set the connection values through environment variables when they differ from the defaults. For example, in PowerShell:
+For local development in PowerShell:
 
 ```powershell
 $env:SPRING_DATASOURCE_URL = "jdbc:postgresql://localhost:5432/moviedb"
 $env:SPRING_DATASOURCE_USERNAME = "postgres"
 $env:SPRING_DATASOURCE_PASSWORD = "<your-password>"
+$env:JWT_SECRET = "<at-least-32-random-bytes>"
+$env:MAIL_USERNAME = "<your-mail-account>"
+$env:MAIL_PASSWORD = "<your-provider-app-password>"
+$env:APP_FRONTEND_URL = "http://localhost:3000"
+$env:APP_CORS_ALLOWED_ORIGINS = "http://localhost:3000"
 ```
 
-Do not commit real database passwords to this repository. For deployments, provide credentials through the platform's secret-management mechanism.
+`JWT_SECRET`, `SPRING_DATASOURCE_PASSWORD`, `MAIL_USERNAME`, and `MAIL_PASSWORD` are required. Keep real credentials in your deployment platform's secret manager; never commit them. The example file contains placeholders only.
 
 Hibernate is currently configured with `spring.jpa.hibernate.ddl-auto=update`, which updates the schema automatically. This is convenient for development; use a versioned database migration tool such as Flyway or Liquibase before production.
 
@@ -61,4 +66,4 @@ Most resources provide CRUD endpoints. For available operations and request/resp
 
 ## Deployment
 
-For cluster deployment, package the application as a container image and provide database connection settings through environment variables or secrets. The database hostname must be reachable from the application container; `localhost` refers to the container itself. This repository does not currently include a Dockerfile or Kubernetes manifests.
+For deployment, set `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, `JWT_SECRET`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `APP_FRONTEND_URL`, and `APP_CORS_ALLOWED_ORIGINS` through the platform's environment/secrets configuration. `APP_CORS_ALLOWED_ORIGINS` is a comma-separated list of exact frontend origins. Optionally set `PORT`, `JWT_EXPIRATION_MS`, `MAIL_HOST`, and `MAIL_PORT`. The database hostname must be reachable from the application; `localhost` refers to the application container itself. This repository does not currently include a Dockerfile or Kubernetes manifests.

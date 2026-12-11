@@ -1,93 +1,136 @@
 package com.project.movie.controller;
 
-import com.project.movie.dto.UserLoginDto;
-import com.project.movie.dto.UserRegistrationDto;
-import com.project.movie.dto.UserBookingsResponseDto;
+import com.project.movie.dto.*;
 import com.project.movie.entity.User;
+import com.project.movie.security.JwtService;
 import com.project.movie.service.UserServices;
 import jakarta.validation.Valid;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.validation.BindingResult;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/auth")
-@CrossOrigin(origins = "http://localhost:3000")
 public class UserController {
 	
-	@Autowired
-    private UserServices userService;
+	private final AuthenticationManager authenticationManager;
+    private final UserServices userService;
+    private final JwtService jwtService;
 
+    public UserController( UserServices userService, AuthenticationManager authenticationManager, JwtService jwtService) {
+        this.userService = userService;
+        this.authenticationManager = authenticationManager;
+        this.jwtService = jwtService;
+    }
 	
 
 	@PostMapping("/register")
-    public ResponseEntity<?> registerUser(@Valid @RequestBody UserRegistrationDto userRegistrationDTO, BindingResult bindingResult) {
-        if (bindingResult.hasErrors()) {
-            // Collect validation error messages and return a bad request response
-            String errors = bindingResult.getAllErrors()
-                    .stream()
-                    .map(e -> e.getDefaultMessage())
-                    .collect(Collectors.joining(", "));
-            return new ResponseEntity<>(errors, HttpStatus.BAD_REQUEST);
-        }
+    public ResponseEntity<String> registerUser(
+            @Valid @RequestBody UserRegistrationDto userRegistrationDTO) {
+        userService.registerUser(userRegistrationDTO);
+        return new ResponseEntity<>("User registered successfully", HttpStatus.CREATED);
+    }
+
+    @PostMapping("/login")
+    public ResponseEntity<?> loginUser(
+            @RequestBody UserLoginDto userLoginDto) {
 
         try {
-            userService.registerUser(userRegistrationDTO);
-            return new ResponseEntity<>("User registered successfully", HttpStatus.CREATED);
-        } catch (RuntimeException e) {
-            return new ResponseEntity<>(e.getMessage(), HttpStatus.BAD_REQUEST);
+            Authentication authentication =
+                    authenticationManager.authenticate(
+                            new UsernamePasswordAuthenticationToken(
+                                    userLoginDto.getUsernameOrEmail(),
+                                    userLoginDto.getPassword()
+                            )
+                    );
+
+            String username = authentication.getName();
+
+            String jwtToken = jwtService.generateToken((UserDetails) authentication.getPrincipal());
+
+            User user = userService.getUserByUsernameEntity(username);
+
+            Map<String, String> response = new HashMap<>();
+
+            response.put("token", jwtToken);
+
+            if (user.getRole().replaceFirst("(?i)^ROLE_", "").equalsIgnoreCase("ADMIN")) {
+                response.put("redirectUrl", "/admin-dashboard");
+            } else {
+                response.put("redirectUrl", "/user-dashboard");
+            }
+
+            response.put("userId", String.valueOf(user.getUserId()));
+            response.put("username", user.getUsername());
+            response.put("firstName", user.getFirstName());
+            response.put("lastName", user.getLastName());
+
+            return ResponseEntity.ok(response);
+
+        } catch (AuthenticationException e) {
+
+            Map<String, String> response = new HashMap<>();
+            response.put("error", "Invalid username or password");
+
+            return ResponseEntity
+                    .status(HttpStatus.UNAUTHORIZED)
+                    .body(response);
         }
     }
 
-    
-	@PostMapping("/login")
-	public ResponseEntity<?> loginUser(@RequestBody UserLoginDto userLoginDto, BindingResult bindingResult) {
-	    if (bindingResult.hasErrors()) {
-	        String errors = bindingResult.getAllErrors()
-	                .stream()
-	                .map(e -> e.getDefaultMessage())
-	                .collect(Collectors.joining(", "));
-	        Map<String, String> response = new HashMap<>();
-	        response.put("error", errors);
-	        return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
-	    }
-	    try {
-	        User user = userService.loginUser(userLoginDto);
-	        Map<String, String> response = new HashMap<>();
-	        // Add redirect URL based on the user's role
-	        if (user.getRole().equalsIgnoreCase("Admin")) {
-	            response.put("redirectUrl", "/admin-dashboard");
-	        } else {
-	            response.put("redirectUrl", "/user-dashboard");
-	        }
-	        // Example: Add a token if needed
-//	        response.put("token", "true");  // Assume you have JWT-based auth
-	        response.put("userId", Integer.toString(user.getUserId()));
-	        response.put("username", user.getUsername());
-	        response.put("firstName", user.getFirstName());
-	        response.put("lastName", user.getLastName());
-	        return new ResponseEntity<>(response, HttpStatus.OK);
-	    } catch (RuntimeException e) {
-	        Map<String, String> response = new HashMap<>();
-	        response.put("error", e.getMessage());
-	        return new ResponseEntity<>(response, HttpStatus.UNAUTHORIZED);
-	    }
-	}
+    @PatchMapping("/password")
+    public ResponseEntity<String> changePassword(@Valid @RequestBody ChangePasswordDto changePasswordDto, Authentication authentication){
+        String username = authentication.getName();
 
-	@PostMapping("/{usernameOrEmail}")
-	public ResponseEntity<String> forgotPassword(@PathVariable String usernameOrEmail,@RequestParam String newPassword) {
-		System.out.println("username: " +usernameOrEmail + " newPassword: "+newPassword);
-		User updatedUser = userService.updatePassword(usernameOrEmail,newPassword);
-		
-		return ResponseEntity.ok("Password Updated successfully");
-	}
+        userService.updatePassword(username, changePasswordDto.getCurrentPassword(), changePasswordDto.getNewPassword());
+
+        return ResponseEntity.ok("Password has been updated!");
+    }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<String> forgotPassword(
+            @Valid @RequestBody ForgotPasswordDto forgotPasswordDto) {
+
+        userService.forgotPassword(
+                forgotPasswordDto.getUsername()
+        );
+
+        return ResponseEntity.ok(
+                "If an account exists for this username, " +
+                        "a password reset link has been sent."
+        );
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<String> resetPassword(
+            @Valid @RequestBody ResetPasswordDto resetPasswordDto) {
+
+        userService.resetPassword(
+                resetPasswordDto.getToken(),
+                resetPasswordDto.getNewPassword()
+        );
+
+        return ResponseEntity.ok(
+                "Password has been reset successfully."
+        );
+    }
+
+
+    @PatchMapping("/admin/users/{userId}/password")
+    public ResponseEntity<String> resetUserPasswordByAdmin(@Valid @RequestBody AdminResetPasswordDto adminResetPasswordDto, @PathVariable int userId){
+        userService.updateUserPasswordByAdmin(userId, adminResetPasswordDto);
+
+        return ResponseEntity.ok("Password has been updated!");
+    }
 	
     @GetMapping("/all")
     public ResponseEntity<List<User>> getAllUser(){
@@ -95,7 +138,14 @@ public class UserController {
     }
     
     @GetMapping("/username/{username}")
-    public ResponseEntity<UserBookingsResponseDto> getUserByUsername(@PathVariable String username) {
+    public ResponseEntity<UserBookingsResponseDto> getUserByUsername(@PathVariable String username, Authentication authentication) {
+        String loggedInUsername = authentication.getName();
+        boolean isAdmin = authentication.getAuthorities().stream().anyMatch( authority -> authority.getAuthority().equals("ROLE_ADMIN"));
+
+        if(!isAdmin && !loggedInUsername.equals(username) ) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+
         UserBookingsResponseDto user = userService.getUserByUsername(username);
         return ResponseEntity.status(HttpStatus.OK).body(user);
     }
@@ -107,8 +157,10 @@ public class UserController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<String> updateUser(@PathVariable int id, @RequestBody User user) {
-        User updatedUser = userService.updateUser(id, user);
+    public ResponseEntity<String> updateUser(
+            @PathVariable int id,
+            @Valid @RequestBody UserUpdateDto userUpdate) {
+        userService.updateUser(id, userUpdate);
         return ResponseEntity.ok("User Updated with ID: " + id);
     }
     

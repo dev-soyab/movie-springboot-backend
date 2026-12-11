@@ -12,7 +12,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/showtimes")
-@CrossOrigin(origins = "http://localhost:3000")
 public class ShowtimeController {
 
 	@Autowired
@@ -37,7 +36,6 @@ public class ShowtimeController {
 	
 	@PostMapping
 	public ResponseEntity<Showtime> createShowtime(@RequestBody Showtime showtime) {
-		System.out.println("new Showtime"+showtime);
 		Showtime savedShowtime = showtimeService.saveShowtime(showtime);
 		return new ResponseEntity<Showtime>(savedShowtime,HttpStatus.CREATED);
 	}

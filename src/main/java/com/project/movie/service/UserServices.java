@@ -1,17 +1,19 @@
 package com.project.movie.service;
 
+import com.project.movie.dto.AdminResetPasswordDto;
 import com.project.movie.dto.UserLoginDto;
 import com.project.movie.dto.UserRegistrationDto;
+import com.project.movie.dto.UserUpdateDto;
 import com.project.movie.dto.UserBookingsResponseDto;
 import com.project.movie.entity.User;
-import org.springframework.stereotype.Service;
 
 import java.util.List;
 
-@Service
 public interface UserServices {
 
 	UserBookingsResponseDto getUserByUsername(String username);
+
+	User getUserByUsernameEntity(String username);
 
 	User registerUser(UserRegistrationDto userRegistrationDto);
 
@@ -19,12 +21,20 @@ public interface UserServices {
 
 	User getUserById(Integer id);
 
-	User updateUser(int id, User newUser);
+	User updateUser(int id, UserUpdateDto userUpdate);
 
 	void deleteUser(int id);
 
 	List<User> getAllUsers();
 
-	User updatePassword(String usernameOrEmail, String newPassword);
-	
+    void updatePassword(String username, String currentPassword, String newPassword);
+
+    void updateUserPasswordByAdmin(int userId, AdminResetPasswordDto adminResetPasswordDto);
+
+	void forgotPassword(String username);
+
+	void resetPassword(
+			String token,
+			String newPassword
+	);
 }
