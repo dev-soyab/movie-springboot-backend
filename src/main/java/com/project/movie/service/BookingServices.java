@@ -1,21 +1,20 @@
 package com.project.movie.service;
 
-import com.project.movie.entity.Booking;
-import org.springframework.stereotype.Service;
+import com.project.movie.dto.BookingRequestDto;
+import com.project.movie.dto.BookingResponseDto;
 
 import java.util.List;
 
-@Service
 public interface BookingServices {
 
-	List<Booking> getAllBookings();
+	List<BookingResponseDto> getAllBookings();
 
-	Booking getBookingById(int id);
+	BookingResponseDto getBookingById(int id, String username, boolean isAdmin);
 
-	Booking saveBooking(Booking booking);
+	List<BookingResponseDto> getAllBookingsByUsername(String username);
 
-	Booking updateBooking(int id, Booking bookingDetails);
+	BookingResponseDto saveBooking(BookingRequestDto request, String username);
 
-	void deleteBooking(int id);
+	void deleteBooking(int id, String username, boolean isAdmin);
 
 }

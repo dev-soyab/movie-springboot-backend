@@ -11,7 +11,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("api/theaters")
-@CrossOrigin(origins = "http://localhost:3000")
 public class TheaterController {
 
 	@Autowired
@@ -26,7 +25,6 @@ public class TheaterController {
    
     @GetMapping("/{id}")
     public ResponseEntity<Theater> getTheaterById(@PathVariable Integer id) {
-    	System.out.println("Request with ID in get:" + id);
         Theater theater = theaterService.getTheaterById(id);
         return ResponseEntity.ok(theater);
     }

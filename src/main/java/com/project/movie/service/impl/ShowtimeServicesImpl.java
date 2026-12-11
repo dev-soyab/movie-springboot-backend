@@ -6,7 +6,6 @@ import com.project.movie.exceptions.ResourceNotFoundException;
 import com.project.movie.repository.ShowtimeRepository;
 import com.project.movie.service.ShowtimeServices;
 import com.project.movie.service.TheaterServices;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -14,14 +13,18 @@ import java.util.List;
 
 @Service
 public class ShowtimeServicesImpl implements ShowtimeServices {
-	
-	@Autowired
-    private ShowtimeRepository showtimeRepository;
-	
-	@Autowired
-    private TheaterServices theaterServices;
 
-	@Override
+    private final ShowtimeRepository showtimeRepository;
+
+    private final TheaterServices theaterServices;
+
+    public ShowtimeServicesImpl(ShowtimeRepository showtimeRepository, TheaterServices theaterServices) {
+        this.showtimeRepository = showtimeRepository;
+        this.theaterServices = theaterServices;
+    }
+
+
+    @Override
     public List<Showtime> getAllShowtimes() {
         return showtimeRepository.findAll();
     }

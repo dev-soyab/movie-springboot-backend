@@ -1,50 +1,73 @@
 package com.project.movie.controller;
 
-import com.project.movie.entity.Booking;
+import com.project.movie.dto.BookingRequestDto;
+import com.project.movie.dto.BookingResponseDto;
 import com.project.movie.service.BookingServices;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
-
+import jakarta.validation.Valid;
 import java.util.List;
 
 
 @RestController
 @RequestMapping(path="/api/bookings")
-@CrossOrigin(origins = "http://localhost:3000")
 public class BookingController {
 
-	@Autowired
-    private BookingServices bookingService;
+    private final BookingServices bookingService;
+
+    public BookingController(BookingServices bookingService) {
+        this.bookingService = bookingService;
+    }
 
     @GetMapping
-    public List<Booking> getAllBookings() {
+    public List<BookingResponseDto> getAllBookings() {
         return bookingService.getAllBookings();
     }
 
+    @GetMapping("/userbookings")
+    public ResponseEntity<List<BookingResponseDto>> getAllBookingByUser(Authentication authentication){
+        String username = authentication.getName();
+        return ResponseEntity.ok(bookingService.getAllBookingsByUsername(username));
+    }
+
     @GetMapping("/{id}")
-    public ResponseEntity<Booking> getBookingById(@PathVariable int id) {
-        Booking booking = bookingService.getBookingById(id);
+    public ResponseEntity<BookingResponseDto> getBookingById(
+            @PathVariable int id,
+            Authentication authentication) {
+        BookingResponseDto booking = bookingService.getBookingById(
+                id,
+                authentication.getName(),
+                isAdmin(authentication));
         return ResponseEntity.ok(booking);
     }
 
     @PostMapping
-    public ResponseEntity<String> createBooking(@RequestBody Booking booking) {
-    	Booking savedBooking = bookingService.saveBooking(booking);
-        return new ResponseEntity<String>("Booking successfull with ID: " + savedBooking.getBookingId(),HttpStatus.CREATED);
-    }
-
-    @PutMapping("/{id}")
-    public ResponseEntity<String> updateBooking(@PathVariable int id, @RequestBody Booking bookingDetails) {
-        Booking updatedBooking = bookingService.updateBooking(id, bookingDetails);
-        return new ResponseEntity<String>("Booking with ID: " + id + " Updated!",HttpStatus.OK);
+    public ResponseEntity<BookingResponseDto> createBooking(
+            @Valid @RequestBody BookingRequestDto request,
+            Authentication authentication) {
+        BookingResponseDto savedBooking =
+                bookingService.saveBooking(request, authentication.getName());
+        return ResponseEntity.status(HttpStatus.CREATED).body(savedBooking);
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<String> deleteBooking(@PathVariable int id) {
-        bookingService.deleteBooking(id);
+    public ResponseEntity<String> deleteBooking(
+            @PathVariable int id,
+            Authentication authentication) {
+        bookingService.deleteBooking(
+                id,
+                authentication.getName(),
+                isAdmin(authentication));
         return new ResponseEntity<String>("Booking with ID: " + id + " Deleted!",HttpStatus.OK);
+    }
+
+    private boolean isAdmin(Authentication authentication) {
+        return authentication.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .anyMatch("ROLE_ADMIN"::equals);
     }
     
 }

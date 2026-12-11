@@ -1,17 +1,20 @@
 package com.project.movie.config;
 
-import com.project.movie.security.CustomAuthenticationSuccessHandler;
+import com.project.movie.security.JwtAuthenticationFilter;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.core.userdetails.User;
-import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
@@ -22,31 +25,182 @@ import static org.springframework.security.config.Customizer.withDefaults;
 @EnableWebSecurity
 public class ProjectSecurityConfigurations {
 
+    @Value("${app.cors.allowed-origins}")
+    private String corsAllowedOrigins;
+
+    private final JwtAuthenticationFilter jwtAuthenticationFilter;
 	
-	private final CustomAuthenticationSuccessHandler customAuthenticationSuccessHandler;
-	
-	public ProjectSecurityConfigurations(CustomAuthenticationSuccessHandler customAuthenticationSuccessHandler) {
-        this.customAuthenticationSuccessHandler = customAuthenticationSuccessHandler;
+	public ProjectSecurityConfigurations(JwtAuthenticationFilter jwtAuthenticationFilter) {
+        this.jwtAuthenticationFilter = jwtAuthenticationFilter;
     }
 	
 	@Bean
 	public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-		
-			http
+		http
 				.csrf(csrf -> csrf.disable()) // Disable CSRF for development
 				.cors(withDefaults()) // Enable CORS
-				.authorizeHttpRequests(authorizeRequests -> 
+				.sessionManagement(session ->
+						session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+				)
+				.exceptionHandling(exceptionHandling ->
+						exceptionHandling
+								.authenticationEntryPoint(
+										(request, response, authException) ->
+												response.sendError(
+														HttpServletResponse.SC_UNAUTHORIZED,
+														"Unauthorized"
+												)
+								)
+								.accessDeniedHandler(
+										(request, response, accessDeniedException) ->
+												response.sendError(
+														HttpServletResponse.SC_FORBIDDEN,
+														"Forbidden"
+												)
+								)
+				)
+				.authorizeHttpRequests(authorizeRequests ->
 						authorizeRequests
-						.requestMatchers("/api/auth/**").permitAll()
-						.requestMatchers("/admin/**").hasRole("ADMIN") // Restrict access to /admin/** to ADMIN role
-						.requestMatchers("/user/**").hasRole("USER") // Restrict access to /user/** to USER role
-						.anyRequest().permitAll()) // All other requests require authentication
-				
-                .formLogin(formLogin ->
-                	formLogin
-                        .successHandler(customAuthenticationSuccessHandler) // Use custom success handler for redirection
-                        .permitAll()) // Allow all requests to /login			
-                .logout(logout -> logout.permitAll()); // Allow all requests to /logout
+
+								// =========================
+								// PUBLIC
+								// =========================
+
+								.requestMatchers(
+										HttpMethod.OPTIONS,
+										"/**"
+								).permitAll()
+
+								.requestMatchers(
+										"/api/auth/register",
+										"/api/auth/login",
+										"/api/auth/forgot-password",
+										"/api/auth/reset-password"
+								).permitAll()
+
+								.requestMatchers(
+										HttpMethod.GET,
+										"/api/movies",
+										"/api/movies/**"
+								).permitAll()
+
+								.requestMatchers(
+										HttpMethod.GET,
+										"/api/showtimes",
+										"/api/showtimes/**"
+								).permitAll()
+
+								.requestMatchers(
+										HttpMethod.GET,
+										"/api/theaters",
+										"/api/theaters/**"
+								).permitAll()
+
+								.requestMatchers(
+										HttpMethod.GET,
+										"/api/bookings/userbookings"
+								).hasRole("USER")
+
+								.requestMatchers(
+										HttpMethod.GET,
+										"/api/bookings"
+								).hasRole("ADMIN")
+
+								.requestMatchers(
+										HttpMethod.GET,
+										"/api/bookings/*"
+								).hasAnyRole("USER", "ADMIN")
+
+								.requestMatchers(
+										HttpMethod.DELETE,
+										"/api/bookings/*"
+								).hasAnyRole("USER", "ADMIN")
+
+
+								// =========================
+								// ADMIN
+								// =========================
+
+								.requestMatchers(
+										HttpMethod.POST,
+										"/api/movies"
+								).hasRole("ADMIN")
+
+								.requestMatchers(
+										HttpMethod.PUT,
+										"/api/movies/**"
+								).hasRole("ADMIN")
+
+								.requestMatchers(
+										HttpMethod.DELETE,
+										"/api/movies/**"
+								).hasRole("ADMIN")
+
+								.requestMatchers(
+										HttpMethod.POST,
+										"/api/showtimes"
+								).hasRole("ADMIN")
+
+								.requestMatchers(
+										HttpMethod.PUT,
+										"/api/showtimes/**"
+								).hasRole("ADMIN")
+
+								.requestMatchers(
+										HttpMethod.DELETE,
+										"/api/showtimes/**"
+								).hasRole("ADMIN")
+
+								.requestMatchers(
+										HttpMethod.POST,
+										"/api/theaters"
+								).hasRole("ADMIN")
+
+								.requestMatchers(
+										HttpMethod.PUT,
+										"/api/theaters/**"
+								).hasRole("ADMIN")
+
+								.requestMatchers(
+										HttpMethod.DELETE,
+										"/api/theaters/**"
+								).hasRole("ADMIN")
+
+								.requestMatchers(
+										"/api/auth/all",
+										"/api/auth/id/**"
+								).hasRole("ADMIN")
+
+								.requestMatchers(
+										HttpMethod.PUT,
+										"/api/auth/*"
+								).hasRole("ADMIN")
+
+								.requestMatchers(HttpMethod.PATCH,"/api/auth/admin/users/*/password").hasRole("ADMIN")
+								.requestMatchers(
+										HttpMethod.DELETE,
+										"/api/auth/*"
+								).hasRole("ADMIN")
+
+
+								// =========================
+								// AUTHENTICATED BOOKING
+								// =========================
+
+								.requestMatchers(
+										HttpMethod.POST,
+										"/api/bookings"
+								).hasRole("USER")
+
+								// =========================
+								// EVERYTHING ELSE
+								// =========================
+
+								.anyRequest().authenticated())
+				.addFilterBefore(
+						jwtAuthenticationFilter,
+						UsernamePasswordAuthenticationFilter.class
+				);
 		return http.build();
 	}
 
@@ -55,23 +209,21 @@ public class ProjectSecurityConfigurations {
 		return new WebMvcConfigurer() {
 			@Override
 			public void addCorsMappings(CorsRegistry registry) {
+                String[] allowedOrigins = java.util.Arrays.stream(corsAllowedOrigins.split(","))
+                        .map(String::trim)
+                        .filter(origin -> !origin.isEmpty())
+                        .toArray(String[]::new);
 				registry.addMapping("/**")
-						.allowedOrigins("http://localhost:3000","https://movie-ui-8b7a.onrender.com") // Allow requests from your frontend
-						.allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS"); // Allow these HTTP methods
-//						.allowedHeaders("*").allowCredentials(true); // Allow cookies and credentials
+						.allowedOrigins(allowedOrigins)
+						.allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS");
 			}
 		};
 	}
 
 	@Bean
-	public UserDetailsService userDetailsService() {
-		UserDetails admin = User.withUsername("admin").password(passwordEncoder().encode("admin123")).roles("ADMIN")
-				.build();
-
-		UserDetails user = User.builder().username("user").password(passwordEncoder().encode("user123")).roles("USER")
-				.build();
-
-		return new InMemoryUserDetailsManager(admin, user);
+	public AuthenticationManager authenticationManager(
+			AuthenticationConfiguration authenticationConfiguration) throws Exception {
+		return authenticationConfiguration.getAuthenticationManager();
 	}
 
 	@Bean

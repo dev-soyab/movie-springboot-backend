@@ -1,12 +1,10 @@
 package com.project.movie.service;
 
 import com.project.movie.entity.Movie;
-import org.springframework.stereotype.Service;
 
 import java.util.List;
 
 
-@Service
 public interface MovieServices {
 
 	List<Movie> getAllMovies();
